@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Athenaeum — Smart Library Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            cream: '#FAF8F5',
+            sand: '#F2EFE9',
+            forest: '#1B4332',
+            forestLight: '#2D6A4F',
+            terracotta: '#D97757',
+            ink: '#1E2421',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #FAF8F5; color: #1E2421; }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(27, 67, 50, 0.08);
+      box-shadow: 0 10px 30px -10px rgba(27, 67, 50, 0.06);
+    }
+    .book-spine {
+      box-shadow: inset 4px 0 8px rgba(0,0,0,0.25), 0 8px 16px -4px rgba(0,0,0,0.15);
+    }
+    .field {
+      width: 100%; padding: 0.625rem 1rem; border-radius: 0.75rem;
+      background: #fff; border: 1px solid #e5e7eb; font-size: 0.875rem;
+    }
+    .field:focus { outline: none; border-color: #1B4332; }
+    .field[readonly] { background: #F2EFE9; color: #4b5563; }
+    .label { display: block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #6b7280; margin-bottom: 0.375rem; }
+    dialog::backdrop { background: rgba(30, 36, 33, 0.45); backdrop-filter: blur(2px); }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex">
+
+  <!-- Sidebar Navigation -->
+  <aside class="w-64 bg-forest text-white flex flex-col justify-between p-6 fixed h-full z-20">
+    <div>
+      <div class="flex items-center gap-3 mb-10">
+        <div class="w-10 h-10 rounded-xl bg-terracotta flex items-center justify-center shadow-lg">
+          <i data-lucide="book-open" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-serif text-xl font-bold tracking-tight">Athenaeum</h1>
+          <p class="text-xs text-emerald-200/70">Smart Library System</p>
+        </div>
+      </div>
+
+      <nav class="space-y-2">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium bg-white/15 text-white transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="switchTab('catalog')" data-tab="catalog" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-emerald-100/75 hover:bg-white/10 hover:text-white transition">
+          <i data-lucide="library" class="w-4 h-4"></i> Book Catalog
+        </button>
+        <button onclick="switchTab('circulation')" data-tab="circulation" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-emerald-100/75 hover:bg-white/10 hover:text-white transition">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Issue & Return
+        </button>
+        <button onclick="switchTab('members')" data-tab="members" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-emerald-100/75 hover:bg-white/10 hover:text-white transition">
+          <i data-lucide="users" class="w-4 h-4"></i> Members
+        </button>
+      </nav>
+    </div>
+
+    <div class="pt-6 border-t border-white/10 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-full bg-emerald-800 border border-emerald-400/30 flex items-center justify-center font-serif font-bold text-sm">HL</div>
+      <div class="overflow-hidden">
+        <p class="text-sm font-medium truncate">Head Librarian</p>
+        <p class="text-xs text-emerald-200/60 truncate">Central Reading Room</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 ml-64 p-8 lg:p-10">
+
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div>
+        <p class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-1" id="page-eyebrow">Overview</p>
+        <h2 class="font-serif text-3xl font-bold text-ink" id="page-title">Library Pulse & Circulation</h2>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="global-search" oninput="filterCatalog()" placeholder="Search title or author..."
+            class="pl-10 pr-4 py-2.5 rounded-xl bg-white border border-gray-200/80 text-sm w-64 focus:outline-none focus:border-forest transition shadow-sm">
+        </div>
+        <button onclick="switchTab('circulation')" class="bg-forest hover:bg-forestLight text-white px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 shadow-md transition">
+          <i data-lucide="plus" class="w-4 h-4"></i> Quick Issue
+        </button>
+      </div>
+    </header>
+
+    <!-- Shown when the Java server is not running -->
+    <div id="offline-banner" class="hidden mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
+      <p class="font-semibold">Can't reach the Java server.</p>
+      <p class="mt-1">Open a terminal in the <code>java</code> folder, run <code>javac *.java</code> and then <code>java LibraryServer</code>, and open <a class="underline font-medium" href="http://localhost:8080">http://localhost:8080</a>.</p>
+    </div>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-section space-y-8">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex justify-between items-start mb-4">
+            <span class="p-2.5 rounded-xl bg-emerald-900/10 text-forest"><i data-lucide="book-copy" class="w-5 h-5"></i></span>
+            <span id="kpi-books-badge" class="text-xs font-medium text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full"></span>
+          </div>
+          <p class="text-sm text-gray-500">Total Copies</p>
+          <h3 id="kpi-books" class="font-serif text-3xl font-bold mt-1"></h3>
+        </div>
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex justify-between items-start mb-4">
+            <span class="p-2.5 rounded-xl bg-amber-500/10 text-amber-700"><i data-lucide="book-up" class="w-5 h-5"></i></span>
+            <span id="kpi-loans-badge" class="text-xs font-medium text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full"></span>
+          </div>
+          <p class="text-sm text-gray-500">Active Loans</p>
+          <h3 id="kpi-loans" class="font-serif text-3xl font-bold mt-1"></h3>
+        </div>
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex justify-between items-start mb-4">
+            <span class="p-2.5 rounded-xl bg-red-500/10 text-red-700"><i data-lucide="clock" class="w-5 h-5"></i></span>
+            <span id="kpi-overdue-badge" class="text-xs font-medium px-2.5 py-1 rounded-full"></span>
+          </div>
+          <p class="text-sm text-gray-500">Overdue Books</p>
+          <h3 id="kpi-overdue" class="font-serif text-3xl font-bold mt-1"></h3>
+        </div>
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex justify-between items-start mb-4">
+            <span class="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-700"><i data-lucide="user-check" class="w-5 h-5"></i></span>
+            <span id="kpi-members-badge" class="text-xs font-medium text-indigo-700 bg-indigo-100 px-2.5 py-1 rounded-full"></span>
+          </div>
+          <p class="text-sm text-gray-500">Members</p>
+          <h3 id="kpi-members" class="font-serif text-3xl font-bold mt-1"></h3>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="font-serif text-xl font-bold">Current Loans</h3>
+            <button onclick="switchTab('circulation')" class="text-xs font-semibold text-forest hover:underline">Issue or return →</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="text-xs uppercase text-gray-400 border-b border-gray-100">
+                  <th class="pb-3 font-medium">Book Title</th>
+                  <th class="pb-3 font-medium">Member</th>
+                  <th class="pb-3 font-medium">Due Date</th>
+                  <th class="pb-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody id="loans-table" class="divide-y divide-gray-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <h3 class="font-serif text-xl font-bold mb-1">Borrowing Rules</h3>
+            <p class="text-xs text-gray-500 mb-5">Each member type has its own limits</p>
+            <div id="rules-list" class="space-y-3"></div>
+          </div>
+          <div class="mt-6 p-4 rounded-xl bg-sand/80 border border-forest/10">
+            <p class="text-xs font-semibold text-forest">How it works</p>
+            <p class="text-xs text-gray-600 mt-1">Late fee = days past the loan period × the member's fine per day.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BOOK CATALOG -->
+    <section id="tab-catalog" class="tab-section hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="filterGenre('All')" data-genre="All" class="genre-pill">All Books</button>
+          <button onclick="filterGenre('Technology')" data-genre="Technology" class="genre-pill">Technology</button>
+          <button onclick="filterGenre('Fiction')" data-genre="Fiction" class="genre-pill">Fiction</button>
+          <button onclick="filterGenre('Science')" data-genre="Science" class="genre-pill">Science</button>
+          <button onclick="filterGenre('Design')" data-genre="Design" class="genre-pill">Design</button>
+        </div>
+        <button onclick="openDialog('book-dialog')" class="bg-forest hover:bg-forestLight text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 shadow-md transition">
+          <i data-lucide="plus" class="w-4 h-4"></i> Add Book
+        </button>
+      </div>
+      <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+    </section>
+
+    <!-- TAB 3: ISSUE & RETURN -->
+    <section id="tab-circulation" class="tab-section hidden space-y-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="glass-card rounded-2xl p-8">
+          <h3 class="font-serif text-2xl font-bold mb-2">Issue a Book</h3>
+          <p class="text-sm text-gray-500 mb-6">The due date is set by the member's type.</p>
+          <form onsubmit="handleIssue(event)" class="space-y-4">
+            <div>
+              <label class="label" for="issue-member">Member</label>
+              <select id="issue-member" class="field" onchange="updateIssueInfo()"></select>
+              <p id="issue-member-info" class="text-xs mt-1.5 text-gray-500"></p>
+            </div>
+            <div>
+              <label class="label" for="issue-book">Book</label>
+              <select id="issue-book" class="field"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="label" for="issue-date">Issue Date</label>
+                <input type="date" id="issue-date" class="field" onchange="updateIssueInfo()">
+              </div>
+              <div>
+                <label class="label" for="issue-due">Return Due</label>
+                <input type="date" id="issue-due" class="field" readonly>
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-forest hover:bg-forestLight text-white font-medium py-3 rounded-xl shadow-md transition mt-2">
+              Confirm Checkout
+            </button>
+          </form>
+        </div>
+
+        <div class="glass-card rounded-2xl p-8">
+          <h3 class="font-serif text-2xl font-bold mb-2">Return a Book</h3>
+          <p class="text-sm text-gray-500 mb-6">Pick the loan and the return date. The fine is calculated for you.</p>
+          <form onsubmit="handleReturn(event)" class="space-y-4">
+            <div>
+              <label class="label" for="return-loan">Active Loan</label>
+              <select id="return-loan" class="field" onchange="updateFinePreview()"></select>
+            </div>
+            <div>
+              <label class="label" for="return-date">Return Date</label>
+              <input type="date" id="return-date" class="field" onchange="updateFinePreview()">
+            </div>
+            <div id="fine-preview" class="p-5 rounded-xl bg-sand border border-forest/10 space-y-2 text-sm"></div>
+            <button type="submit" class="w-full bg-terracotta hover:opacity-95 text-white font-medium py-3 rounded-xl shadow-md transition">
+              Complete Return
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-6">
+        <h3 class="font-serif text-xl font-bold mb-4">Activity Log</h3>
+        <ul id="activity-log" class="divide-y divide-gray-100 text-sm"></ul>
+      </div>
+    </section>
+
+    <!-- TAB 4: MEMBERS -->
+    <section id="tab-members" class="tab-section hidden">
+      <div class="glass-card rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="font-serif text-xl font-bold">Registered Readers</h3>
+          <button onclick="openDialog('member-dialog')" class="bg-forest hover:bg-forestLight text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 shadow-md transition">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> Add Member
+          </button>
+        </div>
+        <div id="members-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add Book dialog -->
+  <dialog id="book-dialog" class="rounded-2xl w-full max-w-md p-0 shadow-2xl">
+    <form onsubmit="handleAddBook(event)" class="p-7 space-y-4">
+      <h3 class="font-serif text-2xl font-bold">Add a Book</h3>
+      <div><label class="label" for="book-title">Title</label><input id="book-title" class="field" required></div>
+      <div><label class="label" for="book-author">Author</label><input id="book-author" class="field" required></div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="label" for="book-genre">Genre</label>
+          <select id="book-genre" class="field">
+            <option>Technology</option><option>Fiction</option><option>Science</option><option>Design</option>
+          </select>
+        </div>
+        <div><label class="label" for="book-copies">Copies</label><input id="book-copies" type="number" min="1" max="50" value="1" class="field" required></div>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="closeDialog('book-dialog')" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-forest text-white text-sm font-medium">Add Book</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add Member dialog -->
+  <dialog id="member-dialog" class="rounded-2xl w-full max-w-md p-0 shadow-2xl">
+    <form onsubmit="handleAddMember(event)" class="p-7 space-y-4">
+      <h3 class="font-serif text-2xl font-bold">Add a Member</h3>
+      <div><label class="label" for="member-name">Full Name</label><input id="member-name" class="field" required></div>
+      <div>
+        <label class="label" for="member-type">Member Type</label>
+        <select id="member-type" class="field">
+          <option>Student</option><option>Research Scholar</option><option>Faculty</option>
+        </select>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="closeDialog('member-dialog')" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-medium">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-forest text-white text-sm font-medium">Add Member</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" class="fixed bottom-6 right-6 space-y-2 z-50"></div>
+
+  <script>
+    // =====================================================================
+    //  This page is only the VIEW. All library rules (limits, due dates,
+    //  fines) live in the Java classes and run inside LibraryServer.java.
+    //  The page asks Java for data and sends it actions with fetch().
+    // =====================================================================
+    const API = location.port === '8080' ? '' : 'http://localhost:8080';
+    let state = { books: [], members: [], loans: [], log: [], rules: [] };
+
+    // ---------- small helpers ----------
+    const $ = id => document.getElementById(id);
+    const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+    const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const daysBetween = (a, b) => Math.round((b - a) / 86400000);
+    const toInput = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const fromInput = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    const fmt = d => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const findBook = id => state.books.find(b => b.id === id);
+    const findMember = id => state.members.find(m => m.id === id);
+
+    // ---------- talking to Java ----------
+    function setState(data) {
+      data.loans.forEach(l => { l.issued = fromInput(l.issued); l.due = fromInput(l.due); });
+      data.log.forEach(e => { e.date = fromInput(e.date); });
+      state = data;
+      $('offline-banner').classList.add('hidden');
+      refresh();
+    }
+
+    async function loadState() {
+      try {
+        const res = await fetch(`${API}/api/state`);
+        setState(await res.json());
+      } catch (err) {
+        $('offline-banner').classList.remove('hidden');
+      }
+    }
+
+    // POSTs a form to the server. Java checks the rules and replies
+    // { ok, message, state }. Returns true if Java accepted it.
+    async function send(path, fields) {
+      try {
+        const res = await fetch(`${API}${path}`, { method: 'POST', body: new URLSearchParams(fields) });
+        const data = await res.json();
+        if (data.ok) setState(data.state);
+        toast(data.message, data.ok);
+        return data.ok;
+      } catch (err) {
+        $('offline-banner').classList.remove('hidden');
+        toast('Cannot reach the Java server.', false);
+        return false;
+      }
+    }
+
+    // ============================ RENDERING ============================
+    let currentGenre = 'All';
+    const AVATAR = ['bg-forest', 'bg-terracotta', 'bg-emerald-700', 'bg-amber-700', 'bg-indigo-700'];
+    const COVERS = ['from-emerald-800 to-teal-950', 'from-amber-700 to-orange-950', 'from-indigo-900 to-slate-950', 'from-rose-800 to-red-950',
+                    'from-cyan-800 to-blue-950', 'from-purple-900 to-indigo-950', 'from-stone-700 to-stone-900', 'from-terracotta to-amber-900'];
+    const coverFor = id => COVERS[(parseInt(id.slice(1), 10) - 101) % COVERS.length];
+    const TYPE_BADGE = { 'Student': 'bg-emerald-100 text-emerald-800', 'Research Scholar': 'bg-indigo-100 text-indigo-800', 'Faculty': 'bg-amber-100 text-amber-800' };
+    const initials = name => name.replace('Dr. ', '').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+
+    function loanStatus(loan) {
+      const left = daysBetween(today(), loan.due);
+      if (left < 0) return [`Overdue (${-left}d)`, 'bg-red-100 text-red-700'];
+      if (left === 0) return ['Due Today', 'bg-amber-100 text-amber-800'];
+      if (left <= 2) return [left === 1 ? 'Due Tomorrow' : 'Due in 2 days', 'bg-amber-100 text-amber-800'];
+      return ['Active', 'bg-emerald-100 text-emerald-800'];
+    }
+
+    function renderDashboard() {
+      const total = state.books.reduce((s, b) => s + b.total, 0);
+      const onShelf = state.books.reduce((s, b) => s + b.available, 0);
+      const overdue = state.loans.filter(l => daysBetween(today(), l.due) < 0).length;
+      const faculty = state.members.filter(m => m.type === 'Faculty').length;
+      const students = state.members.length - faculty; // Research Scholars are Students too
+
+      $('kpi-books').textContent = total;
+      $('kpi-books-badge').textContent = `${state.books.length} titles`;
+      $('kpi-loans').textContent = state.loans.length;
+      $('kpi-loans-badge').textContent = `${onShelf} on shelf`;
+      $('kpi-overdue').textContent = overdue;
+      $('kpi-overdue-badge').textContent = overdue ? 'Action needed' : 'All clear';
+      $('kpi-overdue-badge').className = `text-xs font-medium px-2.5 py-1 rounded-full ${overdue ? 'text-red-700 bg-red-100' : 'text-emerald-700 bg-emerald-100'}`;
+      $('kpi-members').textContent = state.members.length;
+      $('kpi-members-badge').textContent = `${students} students · ${faculty} faculty`;
+
+      const rows = [...state.loans].sort((a, b) => a.due - b.due).map(loan => {
+        const book = findBook(loan.bookId), member = findMember(loan.memberId);
+        const [label, cls] = loanStatus(loan);
+        return `<tr class="hover:bg-sand/50 transition">
+          <td class="py-3.5 font-medium pr-3">${esc(book.title)}</td>
+          <td class="py-3.5 text-gray-600 pr-3">${esc(member.name)} <span class="text-xs text-gray-400">· ${member.type}</span></td>
+          <td class="py-3.5 text-gray-500 pr-3">${fmt(loan.due)}</td>
+          <td class="py-3.5"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${cls}">${label}</span></td>
+        </tr>`;
+      });
+      $('loans-table').innerHTML = rows.join('') ||
+        '<tr><td colspan="4" class="py-6 text-center text-gray-400">No active loans</td></tr>';
+
+      // Rules come from the Java subclasses (Student, ResearchScholar, Faculty)
+      $('rules-list').innerHTML = state.rules.map(r => `
+        <div class="p-3 rounded-xl bg-white border border-gray-100">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-semibold">${r.type}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full ${TYPE_BADGE[r.type]}">${r.maxBooks} books</span>
+          </div>
+          <p class="text-xs text-gray-500 mt-1">${r.loanDays}-day loan · ${r.finePerDay ? `₹${r.finePerDay}/day late fee` : 'no late fee'}</p>
+        </div>`).join('');
+    }
+
+    function renderBooks() {
+      const query = $('global-search').value.toLowerCase();
+      const filtered = state.books.filter(b =>
+        (currentGenre === 'All' || b.genre === currentGenre) &&
+        (b.title.toLowerCase().includes(query) || b.author.toLowerCase().includes(query)));
+
+      document.querySelectorAll('.genre-pill').forEach(p => {
+        p.className = 'genre-pill px-4 py-1.5 rounded-full text-xs font-medium ' + (p.dataset.genre === currentGenre
+          ? 'bg-forest text-white'
+          : 'bg-white border border-gray-200 text-gray-600 hover:border-forest');
+      });
+
+      $('catalog-grid').innerHTML = filtered.map(book => {
+        const available = book.available > 0;
+        return `<div class="glass-card rounded-2xl p-5 flex flex-col justify-between hover:-translate-y-1 transition duration-300">
+          <div>
+            <div class="h-44 rounded-xl bg-gradient-to-br ${coverFor(book.id)} book-spine p-5 flex flex-col justify-between text-white mb-4">
+              <span class="text-[10px] uppercase tracking-widest opacity-75">${esc(book.genre)} · ${book.id}</span>
+              <div>
+                <h4 class="font-serif text-lg font-bold leading-snug line-clamp-2">${esc(book.title)}</h4>
+                <p class="text-xs opacity-80 mt-1">${esc(book.author)}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs mb-3">
+              <span class="px-2.5 py-1 rounded-full font-medium ${available ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+                ${available ? 'Available' : 'All Issued'}</span>
+              <span class="text-gray-400">${book.available} of ${book.total} on shelf</span>
+            </div>
+          </div>
+          <button onclick="goIssue('${book.id}')" ${available ? '' : 'disabled'}
+            class="w-full py-2 rounded-xl text-xs font-semibold transition ${available
+              ? 'bg-sand hover:bg-forest hover:text-white text-forest' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}">
+            ${available ? 'Issue Book' : 'Not Available'}
+          </button>
+        </div>`;
+      }).join('') || '<p class="text-sm text-gray-400 col-span-full">No books match your search.</p>';
+    }
+
+    function fillSelect(id, options, emptyText) {
+      const el = $(id);
+      const keep = el.value;
+      el.innerHTML = options.length
+        ? options.map(o => `<option value="${o.value}">${esc(o.text)}</option>`).join('')
+        : `<option value="">${emptyText}</option>`;
+      if (options.some(o => String(o.value) === keep)) el.value = keep;
+    }
+
+    function renderCirculation() {
+      fillSelect('issue-member', state.members.map(m => ({
+        value: m.id, text: `${m.name} (${m.id}) — ${m.type}, ${m.borrowed.length}/${m.maxBooks} books` })), 'No members');
+      fillSelect('issue-book', state.books.filter(b => b.available > 0).map(b => ({
+        value: b.id, text: `${b.title} — ${b.author} (${b.available} left)` })), 'No books available');
+      fillSelect('return-loan', state.loans.map(l => ({
+        value: l.id, text: `#${l.id} ${findMember(l.memberId).name} — ${findBook(l.bookId).title}` })), 'No active loans');
+
+      $('activity-log').innerHTML = [...state.log].reverse().map(e => `
+        <li class="py-2.5 flex items-center gap-3">
+          <span class="w-16 text-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${e.kind === 'ISSUE' ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}">${e.kind}</span>
+          <span class="flex-1">${esc(e.text)}</span>
+          <span class="text-xs text-gray-400">${fmt(e.date)}</span>
+        </li>`).join('');
+
+      updateIssueInfo();
+      updateFinePreview();
+    }
+
+    function updateIssueInfo() {
+      const member = findMember($('issue-member').value);
+      const info = $('issue-member-info');
+      if (!$('issue-date').value) $('issue-date').value = toInput(today());
+      if (!member) { info.textContent = ''; return; }
+      const full = member.borrowed.length >= member.maxBooks;
+      info.className = `text-xs mt-1.5 ${full ? 'text-red-600 font-medium' : 'text-gray-500'}`;
+      info.textContent = full
+        ? `${member.type} limit reached (${member.maxBooks} books). Return a book first.`
+        : `${member.type}: can borrow ${member.maxBooks - member.borrowed.length} more · ${member.loanDays}-day loan`;
+      $('issue-due').value = toInput(addDays(fromInput($('issue-date').value), member.loanDays));
+    }
+
+    // Preview only. The real fine is calculated in Java (LibraryUser.fineFor).
+    function updateFinePreview() {
+      const box = $('fine-preview');
+      const loan = state.loans.find(l => String(l.id) === $('return-loan').value);
+      if (!$('return-date').value) $('return-date').value = toInput(today());
+      if (!loan) { box.innerHTML = '<p class="text-gray-500">No active loans to return.</p>'; return; }
+
+      const member = findMember(loan.memberId);
+      const kept = daysBetween(loan.issued, fromInput($('return-date').value));
+      const late = Math.max(0, kept - member.loanDays);
+      const fine = late * member.finePerDay;
+      const row = (k, v, cls = '') => `<div class="flex justify-between"><span class="text-gray-600">${k}</span><span class="font-semibold ${cls}">${v}</span></div>`;
+      box.innerHTML =
+        row('Issued on', fmt(loan.issued)) +
+        row('Days kept', kept < 0 ? '—' : kept) +
+        row(`Allowed (${member.type})`, `${member.loanDays} days`) +
+        row('Late by', `${late} days`) +
+        row('Fine', fine ? `₹${fine}` : 'No fine', fine ? 'text-terracotta' : 'text-emerald-700');
+    }
+
+    function renderMembers() {
+      $('members-grid').innerHTML = state.members.map((m, i) => {
+        const titles = m.borrowed.map(id => findBook(id).title);
+        const overdue = state.loans.filter(l => l.memberId === m.id && daysBetween(today(), l.due) < 0).length;
+        const pct = Math.round(m.borrowed.length / m.maxBooks * 100);
+        return `<div class="p-4 rounded-xl bg-white border border-gray-100 space-y-3">
+          <div class="flex items-center gap-4">
+            <div class="w-11 h-11 rounded-full ${AVATAR[i % AVATAR.length]} text-white flex items-center justify-center font-serif font-bold">${esc(initials(m.name))}</div>
+            <div class="flex-1 min-w-0">
+              <h4 class="font-semibold text-sm truncate">${esc(m.name)}</h4>
+              <p class="text-xs text-gray-500">ID: ${m.id}${overdue ? ` · <span class="text-red-600 font-medium">${overdue} overdue</span>` : ''}</p>
+            </div>
+            <span class="text-[11px] px-2 py-0.5 rounded-full font-medium ${TYPE_BADGE[m.type]}">${m.type}</span>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-gray-500">Books borrowed</span><span class="font-medium">${m.borrowed.length} / ${m.maxBooks}</span></div>
+            <div class="w-full h-1.5 bg-sand rounded-full overflow-hidden"><div class="h-full bg-forest rounded-full" style="width:${pct}%"></div></div>
+          </div>
+          <p class="text-xs text-gray-500">${titles.length ? titles.map(esc).join(' · ') : 'No books borrowed'}</p>
+          ${m.finesPaid ? `<p class="text-xs text-terracotta font-medium">Fines paid: ₹${m.finesPaid}</p>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function refresh() {
+      renderDashboard();
+      renderBooks();
+      renderCirculation();
+      renderMembers();
+      if (window.lucide) lucide.createIcons(); // skip icons if the CDN did not load
+    }
+
+    // ---------- navigation ----------
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+      $(`tab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('bg-white/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-emerald-100/75', !active);
+      });
+      const titles = {
+        dashboard: ['Overview', 'Library Pulse & Circulation'],
+        catalog: ['Collection', 'Book Catalog'],
+        circulation: ['Desk Operations', 'Issue & Return Books'],
+        members: ['Directory', 'Library Members'],
+      };
+      $('page-eyebrow').textContent = titles[tabName][0];
+      $('page-title').textContent = titles[tabName][1];
+    }
+
+    function filterGenre(genre) { currentGenre = genre; renderBooks(); }
+    function filterCatalog() { switchTab('catalog'); renderBooks(); }
+
+    function goIssue(bookId) {
+      switchTab('circulation');
+      $('issue-book').value = bookId;
+    }
+
+    // ---------- actions (each one is sent to Java) ----------
+    function toast(message, ok = true) {
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white max-w-sm ${ok ? 'bg-forest' : 'bg-red-600'}`;
+      el.textContent = message;
+      $('toasts').appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function handleIssue(e) {
+      e.preventDefault();
+      if (!$('issue-member').value || !$('issue-book').value) return toast('Pick a member and a book.', false);
+      send('/api/issue', {
+        memberId: $('issue-member').value,
+        bookId: $('issue-book').value,
+        issueDate: $('issue-date').value,
+      });
+    }
+
+    function handleReturn(e) {
+      e.preventDefault();
+      if (!$('return-loan').value) return toast('There is no loan to return.', false);
+      send('/api/return', {
+        loanId: $('return-loan').value,
+        returnDate: $('return-date').value,
+      });
+    }
+
+    function openDialog(id) { $(id).showModal(); }
+    function closeDialog(id) { $(id).querySelector('form').reset(); $(id).close(); }
+
+    async function handleAddBook(e) {
+      e.preventDefault();
+      const ok = await send('/api/books', {
+        title: $('book-title').value,
+        author: $('book-author').value,
+        genre: $('book-genre').value,
+        copies: $('book-copies').value,
+      });
+      if (ok) closeDialog('book-dialog');
+    }
+
+    async function handleAddMember(e) {
+      e.preventDefault();
+      const ok = await send('/api/members', {
+        name: $('member-name').value,
+        type: $('member-type').value,
+      });
+      if (ok) closeDialog('member-dialog');
+    }
+
+    renderBooks();  // style the genre pills right away
+    loadState();
+  </script>
+</body>
+</html>
